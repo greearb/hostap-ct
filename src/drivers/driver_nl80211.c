@@ -10932,11 +10932,6 @@ int nl80211_build_legacy_rateset(unsigned int legacy_rates, int b_disabled,
 		i = 12;
 		memcpy(rates, "\x02\x04\x0b\x16\x0c\x12\x18\x24\x30\x48\x60\x6c", 12);
 	}
-	for (int q = 0; q<i; q++) {
-		wpa_printf(MSG_DEBUG,
-			   "nl80211:  b-disabled: %d legacy-rate %d: %i",
-			   b_disabled, q, rates[q]);
-	}
 	return i;
 }
 
