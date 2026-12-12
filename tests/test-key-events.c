@@ -91,6 +91,49 @@ static void expect_debug_dump(int show_keys, int debug_level,
 }
 
 
+static void expect_mlo_events(void)
+{
+	u8 ap[ETH_ALEN] = { 2, 0, 0, 0, 0, 1 };
+	u8 sta[ETH_ALEN] = { 2, 0, 0, 0, 0, 2 };
+	u8 key[32] = { 0 }, pn[6] = { 1, 2, 3, 4, 5, 6 };
+	unsigned int before = events;
+	int link;
+
+	/* INFO, no -K and no debug file: the actual ctrl callback must fire. */
+	wpa_debug_level = MSG_INFO;
+	wpa_debug_show_keys = 0;
+	wpa_key_event(&context, "TK", "CCMP", 0, -1, ap, sta,
+		      key, 16, NULL, 0);
+	assert(events == before + 1);
+	assert(os_strcmp(last_event,
+		"CTRL-EVENT-WIFI-KEY version=1 type=TK cipher=CCMP "
+		"key_id=0 link_id=-1 ap_mld=02:00:00:00:00:01 "
+		"sta_mld=02:00:00:00:00:02 "
+		"key=00000000000000000000000000000000 pn=-") == 0);
+	for (link = 0; link < 3; link++) {
+		wpa_key_event(&context, "GTK", "CCMP", 1, link, ap, sta,
+			      key, 16, pn, sizeof(pn));
+		assert(os_strstr(last_event, "pn=010203040506"));
+		wpa_key_event(&context, "IGTK", "BIP-GMAC-256", 4, link,
+			      ap, sta, key, 32, pn, sizeof(pn));
+		wpa_key_event(&context, "BIGTK", "AES-128-CMAC", 6, link,
+			      ap, sta, key, 16, pn, sizeof(pn));
+	}
+	assert(events == before + 10);
+	before = events;
+	wpa_key_event(NULL, "TK", "CCMP", 0, -1, ap, sta, key, 16, NULL, 0);
+	wpa_key_event(&context, "KCK", "CCMP", 0, -1, ap, sta, key, 16, NULL, 0);
+	wpa_key_event(&context, "TK", "CCMP", 0, 0, ap, sta, key, 16, NULL, 0);
+	wpa_key_event(&context, "GTK", "CCMP", 1, 15, ap, sta, key, 16, pn, 6);
+	wpa_key_event(&context, "GTK", "CCMP", 1, 0, ap, sta, key, 15, pn, 6);
+	wpa_key_event(&context, "GTK", "CCMP", 1, 0, ap, sta, key, 16, NULL, 6);
+	wpa_key_event(&context, "GTK", "CCMP", 1, 0, ap, ap, key, 16, pn, 6);
+	ap[0] = 1;
+	wpa_key_event(&context, "GTK", "CCMP", 1, 0, ap, sta, key, 16, pn, 6);
+	assert(events == before);
+}
+
+
 int main(int argc, char *argv[])
 {
 	static const int debug_levels[] = {
@@ -115,6 +158,7 @@ int main(int argc, char *argv[])
 	assert(wpa_debug_level == MSG_INFO);
 	assert(wpa_debug_show_keys == 0);
 	wpa_msg_register_cb(event_cb);
+	expect_mlo_events();
 
 	expect_event("WPA: PMK", "WPA: PMK", 32);
 	expect_event("WPA: PMK", "WPA: PMK", 48);

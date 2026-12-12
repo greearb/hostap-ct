@@ -1477,6 +1477,13 @@ static int wpa_supplicant_install_ptk(struct wpa_sm *sm,
 	}
 #endif /* CONFIG_PASN */
 
+	/* Bind the final MLO TK to MLD addresses before its local copy is cleared. */
+	if (sm->mlo.valid_links)
+		wpa_key_event(sm->ctx->msg_ctx, "TK",
+			      wpa_cipher_txt(sm->pairwise_cipher),
+			      sm->keyidx_active, -1, sm->mlo.ap_mld_addr,
+			      sm->own_addr, sm->ptk.tk, sm->ptk.tk_len, NULL, 0);
+
 	wpa_sm_store_ptk(sm, wpa_sm_get_auth_addr(sm), sm->pairwise_cipher,
 			 sm->dot11RSNAConfigPMKLifetime, &sm->ptk);
 
@@ -1687,6 +1694,11 @@ static int wpa_supplicant_install_mlo_gtk(struct wpa_sm *sm, u8 link_id,
 		return -1;
 	}
 	forced_memzero(gtk_buf, sizeof(gtk_buf));
+
+	wpa_key_event(sm->ctx->msg_ctx, "GTK",
+		      wpa_cipher_txt(sm->group_cipher), gd->keyidx, link_id,
+		      sm->mlo.ap_mld_addr, sm->own_addr, gd->gtk, gd->gtk_len,
+		      key_rsc, gd->key_rsc_len);
 
 	if (wnm_sleep) {
 		sm->mlo.links[link_id].gtk_wnm_sleep.gtk_len = gd->gtk_len;
@@ -2050,6 +2062,11 @@ static int wpa_supplicant_install_mlo_igtk(struct wpa_sm *sm, u8 link_id,
 		return -1;
 	}
 
+	wpa_key_event(sm->ctx->msg_ctx, "IGTK",
+		      wpa_cipher_txt(sm->mgmt_group_cipher), keyidx, link_id,
+		      sm->mlo.ap_mld_addr, sm->own_addr, igtk->igtk, len,
+		      igtk->pn, sizeof(igtk->pn));
+
 	if (wnm_sleep) {
 		sm->mlo.links[link_id].igtk_wnm_sleep.igtk_len = len;
 		os_memcpy(sm->mlo.links[link_id].igtk_wnm_sleep.igtk,
@@ -2109,6 +2126,11 @@ wpa_supplicant_install_mlo_bigtk(struct wpa_sm *sm, u8 link_id,
 			link_id);
 		return -1;
 	}
+
+	wpa_key_event(sm->ctx->msg_ctx, "BIGTK",
+		      wpa_cipher_txt(sm->mgmt_group_cipher), keyidx, link_id,
+		      sm->mlo.ap_mld_addr, sm->own_addr, bigtk->bigtk, len,
+		      bigtk->pn, sizeof(bigtk->pn));
 
 	if (wnm_sleep) {
 		sm->mlo.links[link_id].bigtk_wnm_sleep.bigtk_len = len;

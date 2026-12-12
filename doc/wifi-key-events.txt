@@ -1,0 +1,35 @@
+MLO installed-key control events
+===============================
+
+The supplicant emits one INFO control event after successfully installing a
+pairwise MLO TK or a per-link GTK, IGTK or BIGTK. No -K, verbose debugging or
+debug file is needed. Ordinary debug dumps keep their existing controls.
+The existing flat key events remain compatible with older consumers.
+
+Schema (synthetic example):
+
+CTRL-EVENT-WIFI-KEY version=1 type=TK cipher=CCMP key_id=0 link_id=-1 ap_mld=02:00:00:00:00:01 sta_mld=02:00:00:00:00:02 key=000102030405060708090a0b0c0d0e0f pn=-
+
+type: TK, GTK, IGTK or BIGTK.
+cipher: wpa_cipher_txt() name for the installed key's cipher.
+key_id: driver key index, decimal.
+link_id: decimal MLO link ID for group keys; -1 for the MLD pairwise key.
+ap_mld, sta_mld: MLD identities, not per-link MAC addresses.
+key: only the installed key bytes, lowercase hex, without KDE metadata.
+pn: logged RSC/PN bytes in their original order, or '-' when unavailable.
+
+Control monitor delivery adds the usual interface context. Consumers should
+retain that context and all distinct reconnect/rekey records. MLO decryption
+needs the MLD identities with the pairwise TK, plus each link's GTK when group
+data is needed. Integrity keys can support other tools; this event itself does
+not implement BIP verification, frame injection or transmit-counter tracking.
+
+The calls are after successful set_key operations. Existing duplicate-key
+guards suppress group reinstall events; no per-packet event was introduced.
+Selected keys are intentionally visible to attached control monitors. Treat
+event dumps as session secrets, just like the existing flat key events.
+
+The independent regression test uses synthetic keys and the production ctrl
+callback at INFO, without key display and with/without a debug file:
+
+    sh tests/test-key-events.sh

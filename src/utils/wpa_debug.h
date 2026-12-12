@@ -202,6 +202,7 @@ void wpa_hexdump_ascii_key(int level, const char *title, const void *buf,
 #ifdef CONFIG_NO_WPA_MSG
 #define wpa_msg(args...) do { } while (0)
 #define wpa_msg_ctrl(args...) do { } while (0)
+#define wpa_key_event(args...) do { } while (0)
 #define wpa_msg_global(args...) do { } while (0)
 #define wpa_msg_global_ctrl(args...) do { } while (0)
 #define wpa_msg_no_global(args...) do { } while (0)
@@ -239,6 +240,18 @@ void wpa_msg(void *ctx, int level, const char *fmt, ...) PRINTF_FORMAT(3, 4);
  */
 void wpa_msg_ctrl(void *ctx, int level, const char *fmt, ...)
 PRINTF_FORMAT(3, 4);
+
+/**
+ * wpa_key_event - Export an installed MLO key and its address context
+ *
+ * One versioned INFO control event carries the key and context together.
+ * It does not require verbose logging or debug key display, and is not
+ * written to the normal debug output. Call only after successful installation.
+ * The caller retains ownership of all buffers; temporary key text is cleared.
+ */
+void wpa_key_event(void *ctx, const char *type, const char *cipher,
+		   int key_id, int link_id, const u8 *ap_mld, const u8 *sta_mld,
+		   const u8 *key, size_t key_len, const u8 *pn, size_t pn_len);
 
 /**
  * wpa_msg_global - Global printf for ctrl_iface monitors

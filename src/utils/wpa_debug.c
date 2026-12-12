@@ -776,6 +776,43 @@ void wpa_msg(void *ctx, int level, const char *fmt, ...)
 }
 
 
+void wpa_key_event(void *ctx, const char *type, const char *cipher,
+		   int key_id, int link_id, const u8 *ap_mld, const u8 *sta_mld,
+		   const u8 *key, size_t key_len, const u8 *pn, size_t pn_len)
+{
+	char key_hex[65], pn_hex[13];
+	int pairwise;
+
+	if (!ctx || !type || !cipher || !key || !ap_mld || !sta_mld ||
+	    (key_len != 16 && key_len != 32) || key_id < 0 ||
+	    key_id > 4095 || link_id < -1 || link_id >= 15 ||
+	    (pn_len != 0 && pn_len != 6) || (pn_len && !pn))
+		return;
+	pairwise = os_strcmp(type, "TK") == 0;
+	if ((!pairwise && os_strcmp(type, "GTK") != 0 &&
+	     os_strcmp(type, "IGTK") != 0 && os_strcmp(type, "BIGTK") != 0) ||
+	    (pairwise && link_id != -1) || (!pairwise && link_id < 0) ||
+	    is_zero_ether_addr(ap_mld) || is_zero_ether_addr(sta_mld) ||
+	    is_multicast_ether_addr(ap_mld) ||
+	    is_multicast_ether_addr(sta_mld) ||
+	    os_memcmp(ap_mld, sta_mld, ETH_ALEN) == 0)
+		return;
+	wpa_snprintf_hex(key_hex, sizeof(key_hex), key, key_len);
+	if (pn_len)
+		wpa_snprintf_hex(pn_hex, sizeof(pn_hex), pn, pn_len);
+	else
+		os_strlcpy(pn_hex, "-", sizeof(pn_hex));
+	wpa_msg_ctrl(ctx, MSG_INFO,
+		     "CTRL-EVENT-WIFI-KEY version=1 type=%s cipher=%s "
+		     "key_id=%d link_id=%d ap_mld=" MACSTR
+		     " sta_mld=" MACSTR " key=%s pn=%s",
+		     type, cipher, key_id, link_id, MAC2STR(ap_mld),
+		     MAC2STR(sta_mld), key_hex, pn_hex);
+	forced_memzero(key_hex, sizeof(key_hex));
+	forced_memzero(pn_hex, sizeof(pn_hex));
+}
+
+
 void wpa_msg_ctrl(void *ctx, int level, const char *fmt, ...)
 {
 	va_list ap;
